@@ -54,6 +54,13 @@ header h1{margin:0;font-size:36px}
 .sw{position:relative;overflow:hidden;border-radius:12px;touch-action:pan-y}
 .sw.drag,.sw.gone{background:var(--red)}
 .sw:not(.drag):not(.gone)::before{display:none}
+.sw[data-del=skip].drag{background:#4a4440}
+.sw[data-del=skip]::before{content:"Saltar hoje"}
+.hab.sw>.swc{border-radius:16px}
+#skip{margin-top:14px}
+.skp{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 16px;border-radius:14px;border:1px solid var(--line);margin-bottom:8px;color:var(--mut);font-size:16px}
+.skp s{text-decoration-thickness:2px}
+.skp span{color:var(--acc);font-weight:600;font-size:14px}
 .sw::before{content:"Apagar";position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#fff;font-weight:600;font-size:15px}
 .swc{position:relative;background:var(--soft);transition:transform .2s}
 .done .swc{background:var(--tint)}
@@ -115,7 +122,8 @@ nav button[aria-selected=true]{background:var(--acc);color:#111}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:8;background:#2a2725;border-radius:24px;padding:6px 6px 6px 18px;display:flex;align-items:center;gap:12px;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:calc(100% - 32px)}
 .toast[hidden]{display:none}
-.toast button{min-height:40px;padding:0 14px;border-radius:20px;color:var(--acc);font-weight:600}
+.toast span{white-space:nowrap}
+.toast button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;color:var(--acc);font-weight:600}
 
 /* folhas */
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
@@ -164,10 +172,11 @@ nav button[aria-selected=true]{background:var(--acc);color:#111}
   <div id="list"></div>
   <button class="add" id="addBtn">+ Adicionar atividade</button>
   <div class="knee">
-   <span>Joelhos</span>
-   <button class="chip" id="k1" aria-pressed="false">Sem dor</button>
-   <button class="chip" id="k2" aria-pressed="false">Com dor</button>
+   <span>Dor no joelho?</span>
+   <button class="chip" id="k1" aria-pressed="false">Não</button>
+   <button class="chip" id="k2" aria-pressed="false">Sim</button>
   </div>
+  <div id="skip"></div>
  </section>
 
  <section class="view" id="vPlano" hidden>
@@ -278,7 +287,8 @@ function clean(o){o=o||{};const h={},s={};
  for(const k in o.h||{})if(o.h[k]===true)h[k]=true;
  for(const k in o.s||{})if(Array.isArray(o.s[k]))s[k]=o.s[k].map(n=>Number.isInteger(n)&&BASE[k]&&BASE[k][n]?BASE[k][n][0]:n).filter(n=>typeof n==='string').map(n=>n.slice(0,60));
  const c=Array.isArray(o.c)?o.c.map(a=>({id:str(a&&a.id,20)||uid(),n:str(a&&a.n,40),x:str(a&&a.x,40),d:!!(a&&a.d)})).filter(a=>a.n):[];
- return{h,s,k:[0,1,2].includes(o.k)?o.k:0,c}}
+ const x={};for(const k in o.x||{})if(o.x[k]===true)x[k]=true;
+ return{h,s,k:[0,1,2].includes(o.k)?o.k:0,c,x}}
 function cleanMods(m){const o={};for(const k in m||{}){const v=m[k]||{};
  o[k]={del:Array.isArray(v.del)?v.del.map(x=>str(x,60)).filter(Boolean):[],add:Array.isArray(v.add)?v.add.map(a=>({id:str(a&&a.id,20)||uid(),n:str(a&&a.n,40),x:str(a&&a.x,40)})).filter(a=>a.n):[]}}return o}
 function load(s){ST.days={};
@@ -309,9 +319,9 @@ function habits(ds){
    .concat(m.add.map(a=>({k:a.id,n:a.n,x:a.x,steps:stepsOf(a.x),own:1})))}
  return o}
 
-const day=ds=>ST.days[ds]||{h:{},s:{},k:0,c:[]};
+const day=ds=>ST.days[ds]||{h:{},s:{},k:0,c:[],x:{}};
 const isDone=(ds,id)=>!!(ST.days[ds]&&ST.days[ds].h[id]);
-function frac(ds){const hs=habits(ds),c=day(ds).c;return(hs.filter(h=>isDone(ds,h.id)).length+c.filter(a=>a.d).length)/(hs.length+c.length)}
+function frac(ds){const dd=day(ds),hs=habits(ds).filter(h=>!dd.x[h.id]),c=dd.c,n=hs.length+c.length;return n?(hs.filter(h=>isDone(ds,h.id)).length+c.filter(a=>a.d).length)/n:0}
 
 /* ecrã */
 const CHK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -324,21 +334,22 @@ function renderHoje(){
  $('title').textContent=sel===t?'Hoje':fmt(sel);
  $('sub').textContent=(sel===t?fmt(sel)+' · ':'')+(wn<1?'Antes do plano':wn>10?'Plano terminado':'Semana '+wn+' de 10'+(W[wn-1][5]?' · descarga':''));
  $('pbar').style.width=Math.round(frac(sel)*100)+'%';
- const plan=habits(sel).map(h=>{
+ const all=habits(sel),plan=all.filter(h=>!dd.x[h.id]).map(h=>{
   const on=isDone(sel,h.id),subs=dd.s[h.id]||[],op=open.has(h.id),n=h.items.length,dn=h.items.filter(x=>subs.includes(x.k)).length;
   const tail=h.bf?`<button class="ic" data-a="o" aria-label="Mais" aria-expanded="${op}">⋯</button>`:n?`<span class="cnt">${dn}/${n}</span>`:'';
   let panel=h.items.map(x=>`<div class="sw" data-del="ex" data-k="${esc(x.k)}"><div class="swc it${subs.includes(x.k)?' on':''}"><button data-a="s" data-k="${esc(x.k)}"><i></i><span>${esc(x.n)}</span><em>${esc(x.x)}</em></button>${h.timer?`<button class="play" data-a="p" data-k="${esc(x.k)}" aria-label="Cronómetro ${esc(x.n)}"></button>`:''}</div></div>`).join('');
   if(h.timer&&n)panel=`<button class="go" data-a="all">Começar sessão guiada</button>`+panel;
   panel+=`<button class="addx" data-a="ax">+ Adicionar exercício</button>`;
   if(h.bf)panel+=h.bf.map(bfHtml).join('');
-  return`<div class="hab${on?' done':''}${op?' open':''}" data-id="${h.id}"><div class="row">
+  return`<div class="hab sw${on?' done':''}${op?' open':''}" data-del="skip" data-id="${h.id}"><div class="swc"><div class="row">
    <button class="chk" data-a="t" aria-pressed="${on}" aria-label="${h.t}">${CHK}</button>
    <button class="txt" data-a="o"><b>${h.t}</b>${h.dose?`<span>${h.dose}</span>`:''}</button>${tail}</div>
-   <div class="panel">${panel}</div></div>`}).join('');
+   <div class="panel">${panel}</div></div></div>`}).join('');
  const extra=dd.c.map(a=>`<div class="hab sw${a.d?' done':''}" data-del="act" data-c="${esc(a.id)}"><div class="swc row">
    <button class="chk" data-a="ct" aria-pressed="${a.d}" aria-label="${esc(a.n)}">${CHK}</button>
    <button class="txt" data-a="ct"><b>${esc(a.n)}</b>${a.x?`<span>${esc(a.x)}</span>`:''}</button></div></div>`).join('');
  $('list').innerHTML=plan+extra;
+ $('skip').innerHTML=all.filter(h=>dd.x[h.id]).map(h=>`<button class="skp" data-id="${h.id}"><s>${h.t}</s><span>Repor</span></button>`).join('');
  $('k1').setAttribute('aria-pressed',dd.k===1);$('k2').setAttribute('aria-pressed',dd.k===2)}
 
 function streak(test){let n=0,d=new Date();if(!test(ymd(d)))d=add(d,-1);while(test(ymd(d))&&n<400){n++;d=add(d,-1)}return n}
@@ -369,6 +380,7 @@ function toast(msg){undoSnap=undoSnap;$('toastT').textContent=msg;$('toast').hid
 $('undo').onclick=()=>{if(undoSnap){load(JSON.parse(undoSnap));save();render()}undoSnap=null;$('toast').hidden=true};
 
 function remove(el){const before=snap();
+ if(el.dataset.del==='skip'){const id=el.dataset.id;open.delete(id);edit(d=>{d.x[id]=true});undoSnap=before;toast('Treino saltado hoje');return}
  if(el.dataset.del==='act'){const id=el.dataset.c;edit(d=>{d.c=d.c.filter(z=>z.id!==id)});undoSnap=before;toast('Atividade apagada');return}
  const hid=el.closest('.hab').dataset.id,h=habits(sel).find(x=>x.id===hid),k=el.dataset.k;if(!h)return;
  const m=ST.mods[h.rk]=ST.mods[h.rk]||{del:[],add:[]};
@@ -399,6 +411,7 @@ $('list').addEventListener('click',e=>{
  if(a==='p')startTimer(h.items.filter(x=>x.k===b.dataset.k));
  if(a==='ax')openSheet('ex',h);
  if(a==='all'){const done=day(sel).s.flex||[];const todo=h.items.filter(x=>!done.includes(x.k));startTimer(todo.length?todo:h.items)}},true);
+$('skip').addEventListener('click',e=>{const b=e.target.closest('.skp');if(b){const id=b.dataset.id;edit(d=>{delete d.x[id]})}});
 $('k1').onclick=()=>edit(d=>{d.k=d.k===1?0:1});
 $('k2').onclick=()=>edit(d=>{d.k=d.k===2?0:2});
 $('prev').onclick=()=>{sel=ymd(add(parse(sel),-1));open.clear();renderHoje()};
