@@ -82,6 +82,9 @@ header h1{margin:0;font-size:36px}
 .play::before{content:"";border-style:solid;border-width:7px 0 7px 11px;border-color:transparent transparent transparent var(--acc);margin-left:3px}
 .go{display:block;width:100%;min-height:44px;margin:4px 0 8px;border-radius:22px;background:var(--acc);color:#111;font-weight:600}
 .addx{display:block;width:100%;text-align:left;min-height:44px;color:var(--acc);font-weight:600;font-size:15px}
+.exbar{display:flex;align-items:center;gap:8px}.exbar .addx{flex:1;width:auto}.exbar .lnk{padding:0 4px}
+.lnk.rep{display:block;min-height:40px}.lnk.red,.dx{color:var(--red)}
+.dx{flex:none;min-height:36px;padding:0 10px;border-radius:10px;background:#2a1314;font-weight:600;font-size:13px}
 .bf{background:var(--bg);border-radius:12px;padding:12px 14px;margin:8px 0 4px;border-left:4px solid var(--acc)}
 .bf b{display:block;font-weight:600}
 .bf b em{display:block;font-style:normal;color:var(--acc);font-size:14px}
@@ -249,11 +252,15 @@ nav button[aria-selected=true]{background:var(--acc);color:#111}
  <form class="card" id="addForm" autocomplete="off">
   <h3 class="big" id="fTitle">Nova atividade</h3>
   <p class="for" id="fFor" hidden></p>
+  <div id="fPlan">
+   <div class="hrow"><b>Treinos do plano</b></div>
+   <div class="hist" id="plan"></div>
+  </div>
   <div id="fHist">
    <div class="hrow"><b>Recentes</b><button type="button" class="lnk" id="editHist">Editar</button></div>
    <div class="hist" id="hist"></div>
   </div>
-  <label for="aName" id="lName">Atividade</label>
+  <label for="aName" id="lName">Outra atividade</label>
   <input id="aName" maxlength="40" required>
   <label for="aDet" id="lDet">Detalhe (opcional)</label>
   <input id="aDet" maxlength="40">
@@ -311,8 +318,9 @@ const SB=[['Supino com barra','3 × 8'],['Flexões','3 × 10'],['Elevações na 
 const ABS=[['Crunch','3 × 15'],['Abdominal bicicleta','3 × 20'],['Elevação de pernas','3 × 10']];
 const BIKE=[['Aquecimento','10 min'],['Blocos a esforço 8/10','4 × 4 min'],['Leve entre blocos','3 min']];
 const SACO=[['30 s a fundo + 60 s leve','6 a 8 ×'],['30 s + 30 s','1 ×'],['Ganchos e diretos a rodar a anca','3 × 1 min']];
+const PICK=[['sa','Ginásio · pernas'],['sb','Ginásio · tronco'],['saco','Rounds no saco'],['kb','Kickboxing'],['runc','Corrida curta'],['runp','Corrida principal'],['bike','Bicicleta 4 × 4'],['abs','Abdominais']];
 const BASE={flex:FLEX,sa:SA,sb:SB,abs:ABS,bike:BIKE,kb:SACO};
-const GROUPS=[['run','Corrida',['run']],['kb','Kickboxing',['kb']],['gym','Ginásio',['sa','sb']],['flex','Flexibilidade',['flex']],['bike','Bicicleta',['bike']],['abs','Abdominais',['abs']]];
+const GROUPS=[['run','Corrida',['run']],['kb','Kickboxing',['kb','saco']],['gym','Ginásio',['sa','sb']],['flex','Flexibilidade',['flex']],['bike','Bicicleta',['bike']],['abs','Abdominais',['abs']]];
 
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -323,7 +331,7 @@ const monday=d=>add(d,-((d.getDay()+6)%7));
 const okDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v);
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 const uid=()=>'u'+Math.random().toString(36).slice(2,9);
-const bidOf=id=>id.split('@')[0];
+const bidOf=id=>id.split(/[@~]/)[0],srcOf=id=>id.split('@')[0];
 const num=v=>{v=String(v||'').trim().replace(',','.');if(!v)return NaN;if(v.includes(':')){const[m,s]=v.split(':');return(+m||0)+(+s||0)/60}return parseFloat(v)};
 const mmss=m=>{const s=Math.round(m*60);return Math.floor(s/60)+':'+pad(s%60)};
 const kmf=v=>String(Math.round(v*100)/100).replace('.',',');
@@ -343,8 +351,9 @@ function clean(o){o=o||{};const h={},s={},x={},r={};
  for(const k in o.x||{})if(o.x[k]===true||o.x[k]==='m')x[k]=o.x[k];
  for(const k in o.r||{}){const v=o.r[k]||{};r[k]={t:str(v.t,8),km:str(v.km,8),e:Number.isInteger(v.e)&&v.e>=0&&v.e<=10?v.e:0,n:str(v.n,120)}}
  const c=Array.isArray(o.c)?o.c.map(a=>({id:str(a&&a.id,20)||uid(),n:str(a&&a.n,40),x:str(a&&a.x,40),d:!!(a&&a.d)})).filter(a=>a.n):[];
- const m=Array.isArray(o.m)?o.m.filter(v=>v&&typeof v.id==='string'&&okDate(v.f)).map(v=>({id:v.id.slice(0,20),f:v.f})):[];
- return{h,s,k:[0,1,2].includes(o.k)?o.k:0,c,x,m,r}}
+ const m=Array.isArray(o.m)?o.m.filter(v=>v&&typeof v.id==='string'&&okDate(v.f)).map(v=>({id:v.id.slice(0,30),f:v.f})):[];
+ const a=Array.isArray(o.a)?o.a.filter(v=>v&&typeof v.id==='string'&&PICK.some(p=>p[0]===v.t)).map(v=>({id:v.id.slice(0,30),t:v.t})):[];
+ return{h,s,k:[0,1,2].includes(o.k)?o.k:0,c,x,m,r,a}}
 function cleanMods(m){const o={};for(const k in m||{}){const v=m[k]||{};
  o[k]={del:Array.isArray(v.del)?v.del.map(x=>str(x,60)).filter(Boolean):[],
   add:Array.isArray(v.add)?v.add.map(a=>({id:str(a&&a.id,20)||uid(),n:str(a&&a.n,40),x:str(a&&a.x,40)})).filter(a=>a.n):[],
@@ -360,18 +369,29 @@ function save(){try{localStorage.setItem(KEY,snap())}catch(e){}}
 
 const weekOf=ds=>Math.floor((parse(ds)-parse(ST.start))/864e5/7)+1;
 const wk=ds=>Math.min(10,Math.max(1,weekOf(ds)));
-const day=ds=>ST.days[ds]||{h:{},s:{},k:0,c:[],x:{},m:[],r:{}};
+const day=ds=>ST.days[ds]||{h:{},s:{},k:0,c:[],x:{},m:[],r:{},a:[]};
 
+function tpl(k,ds){const w=wk(ds),r=W[w-1],ph=w<=2?0:w<=4?1:2;
+ return{kb:{id:'kb',rk:'kb',t:'Kickboxing',base:[]},
+  sa:{id:'sa',rk:'sa',t:'Ginásio · pernas',dose:'Sessão A · ~25 min',base:SA.map(x=>[x[0],x[1][ph]])},
+  sb:{id:'sb',rk:'sb',t:'Ginásio · tronco',dose:'Sessão B · ~30 min',base:SB},
+  saco:{id:'saco',rk:'kbsaco',t:'Rounds no saco',dose:'~20 min',base:SACO},
+  runc:{id:'run',rk:'runc',t:'Corrida curta',dose:r[0],plan:r[0],base:[],bf:['A','D']},
+  runp:{id:'run',rk:'runp',t:'Corrida principal',dose:r[1]+' · '+r[2]+' min, '+r[3]+' km',plan:r[1],base:[],bf:[r[4]]},
+  bike:{id:'bike',rk:'bike',t:'Bicicleta 4 × 4',dose:'~35 min',base:BIKE},
+  abs:{id:'abs',rk:'abs',t:'Abdominais',dose:'~8 min',base:ABS},
+  flex:{id:'flex',rk:'flex',t:'Flexibilidade',dose:'20 min à noite',base:FLEX,timer:1}}[k]}
 function habits(ds,noMoved){
- const d=parse(ds).getDay(),w=wk(ds),r=W[w-1],ph=w<=2?0:w<=4?1:2,o=[];
- if(d===1)o.push({id:'kb',rk:'kb',t:'Kickboxing',base:[]},{id:'sa',rk:'sa',t:'Ginásio · pernas',dose:'Sessão A · ~25 min',base:SA.map(x=>[x[0],x[1][ph]])});
- if(d===2)o.push({id:'kb',rk:'kbsaco',t:'Kickboxing',dose:'+ rounds no saco',base:SACO});
- if(d===3)o.push({id:'run',rk:'runc',t:'Corrida curta',dose:r[0],plan:r[0],base:[],bf:['A','D']},{id:'kb',rk:'kb',t:'Kickboxing',base:[]});
- if(d===4)o.push({id:'kb',rk:'kb',t:'Kickboxing',base:[]});
- if(d===5)o.push({id:'sb',rk:'sb',t:'Ginásio · cima e tronco',dose:'Sessão B · ~30 min',base:SB});
- if(d===6)o.push({id:'run',rk:'runp',t:'Corrida principal',dose:r[1]+' · '+r[2]+' min, '+r[3]+' km',plan:r[1],base:[],bf:[r[4]]});
- if(d===0)o.push({id:'bike',rk:'bike',t:'Bicicleta 4 × 4',dose:'~35 min',base:BIKE},{id:'abs',rk:'abs',t:'Abdominais',dose:'~8 min',base:ABS});
- o.push({id:'flex',rk:'flex',t:'Flexibilidade',dose:'20 min à noite',base:FLEX,timer:1});
+ const d=parse(ds).getDay(),T=k=>tpl(k,ds),o=[];
+ if(d===1)o.push(T('kb'),T('sa'));
+ if(d===2)o.push({...T('kb'),rk:'kbsaco',dose:'+ rounds no saco',base:SACO});
+ if(d===3)o.push(T('runc'),T('kb'));
+ if(d===4)o.push(T('kb'));
+ if(d===5)o.push(T('sb'));
+ if(d===6)o.push(T('runp'));
+ if(d===0)o.push(T('bike'),T('abs'));
+ for(const a of day(ds).a)o.push({...T(a.t),id:a.id,extra:1});
+ o.push(T('flex'));
  for(const h of o){const m=ST.mods[h.rk]||{del:[],add:[],ord:[]};
   h.items=h.base.filter(x=>!m.del.includes(x[0])).map(x=>({k:x[0],n:x[0],x:x[1],steps:x[2]||stepsOf(x[1])}))
    .concat(m.add.map(a=>({k:a.id,n:a.n,x:a.x,steps:stepsOf(a.x)})));
@@ -385,7 +405,7 @@ function frac(ds){const dd=day(ds),hs=active(ds),n=hs.length+dd.c.length;return 
 
 /* ecrã: hoje */
 const CHK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const open=new Set();
+const open=new Set(),editSet=new Set();
 const fmt=ds=>{const d=parse(ds);return DN[d.getDay()]+', '+d.getDate()+' '+MN[d.getMonth()]};
 const short=ds=>{const d=parse(ds);return d.getDate()+' '+MN[d.getMonth()]};
 function bfHtml(k,i){const b=BF[k];return`<div class="bf"><b>Pequeno-almoço ${k}${i?' · se correres logo ao acordar':''}<em>${b[0]}</em></b><p>${b[1]}</p><small>${b[2]} · ${b[3]}</small></div>`}
@@ -410,13 +430,16 @@ function renderHoje(){
   const tail=h.bf?`<button class="ic" data-a="o" aria-label="Mais" aria-expanded="${op}">⋯</button>`:n?`<span class="cnt">${dn}/${n}</span>`:'';
   let panel='';
   if(isRun)panel+=`<button class="go" data-a="run">Começar corrida guiada</button>`+runLog(h,dd.r[h.id]);
+  const ed=editSet.has(h.id),dl=(ST.mods[h.rk]||{del:[]}).del.length;
   if(h.rk==='kbsaco')panel+=`<button class="go" data-a="saco">Começar rounds no saco</button>`;
   if(h.timer&&n)panel+=`<button class="go" data-a="all">Começar sessão guiada</button>`;
-  panel+=h.items.map(x=>`<div class="sw" data-del="ex" data-k="${esc(x.k)}"><div class="swc it${subs.includes(x.k)?' on':''}"><button data-a="s" data-k="${esc(x.k)}"><i></i><span>${esc(x.n)}</span><em>${esc(x.x)}</em></button>${h.timer?`<button class="play" data-a="p" data-k="${esc(x.k)}" aria-label="Cronómetro ${esc(x.n)}"></button>`:''}<span class="hd" aria-hidden="true"></span></div></div>`).join('');
-  panel+=`<button class="addx" data-a="ax">+ Adicionar exercício</button>`;
+  panel+=h.items.map(x=>`<div class="sw" data-del="ex" data-k="${esc(x.k)}"><div class="swc it${subs.includes(x.k)?' on':''}"><button data-a="s" data-k="${esc(x.k)}"><i></i><span>${esc(x.n)}</span><em>${esc(x.x)}</em></button>${ed?`<button class="dx" data-a="dx" data-k="${esc(x.k)}" aria-label="Eliminar ${esc(x.n)}">Eliminar</button>`:h.timer?`<button class="play" data-a="p" data-k="${esc(x.k)}" aria-label="Cronómetro ${esc(x.n)}"></button>`:''}<span class="hd" aria-hidden="true"></span></div></div>`).join('');
+  panel+=`<div class="exbar"><button class="addx" data-a="ax">+ Adicionar exercício</button>${n||dl?`<button class="lnk" data-a="ed">${ed?'Feito':'Editar'}</button>`:''}</div>`;
+  if(ed&&dl)panel+=`<button class="lnk rep" data-a="rx">Repor ${dl===1?'1 exercício original':dl+' exercícios originais'}</button>`;
+  if(ed&&h.extra)panel+=`<button class="lnk rep red" data-a="rm">Tirar este treino de hoje</button>`;
   if(h.bf)panel+=h.bf.map(bfHtml).join('');
   const rs=isRun?runSum(dd.r[h.id]):'';
-  return`<div class="hab sw${on?' done':''}${op?' open':''}" data-del="skip" data-id="${esc(h.id)}"><div class="swc"><div class="row">
+  return`<div class="hab sw${on?' done':''}${op?' open':''}" data-del="${h.extra?'rm':'skip'}" data-id="${esc(h.id)}"><div class="swc"><div class="row">
    <button class="chk" data-a="t" aria-pressed="${on}" aria-label="${h.t}">${CHK}</button>
    <button class="txt" data-a="o"><b>${h.t}</b>${h.dose?`<span>${h.dose}</span>`:''}${isRun?`<span class="rs" data-rs>${rs}</span>`:''}</button>${tail}</div>
    <div class="panel">${panel}</div></div></div>`}).join('');
@@ -476,19 +499,24 @@ $('undo').onclick=()=>{if(undoSnap){load(JSON.parse(undoSnap));save();render()}u
 
 function remove(el){const before=snap();
  if(el.dataset.del==='skip'){const id=el.dataset.id;open.delete(id);edit(d=>{d.x[id]=true});undoSnap=before;toast('Treino saltado hoje',1);return}
+ if(el.dataset.del==='rm'){rmExtra(el.dataset.id);undoSnap=before;toast('Treino tirado de hoje',1);return}
  if(el.dataset.del==='act'){const id=el.dataset.c;edit(d=>{d.c=d.c.filter(z=>z.id!==id)});undoSnap=before;toast('Atividade apagada',1);return}
- const hid=el.closest('.hab').dataset.id,h=habits(sel).find(x=>x.id===hid),k=el.dataset.k;if(!h)return;
- const m=ST.mods[h.rk]=ST.mods[h.rk]||{del:[],add:[],ord:[]};
+ const hid=el.closest('.hab').dataset.id,h=habits(sel).find(x=>x.id===hid);if(!h)return;
+ delEx(h,el.dataset.k);undoSnap=before;toast('Exercício eliminado',1)}
+function delEx(h,k){const m=ST.mods[h.rk]=ST.mods[h.rk]||{del:[],add:[],ord:[]};
  if(m.add.some(a=>a.id===k))m.add=m.add.filter(a=>a.id!==k);else if(!m.del.includes(k))m.del.push(k);
- save();render();undoSnap=before;toast('Exercício apagado',1)}
+ m.ord=m.ord.filter(z=>z!==k);save();render()}
+function rmExtra(id){open.delete(id);editSet.delete(id);edit(d=>{d.a=d.a.filter(z=>z.id!==id);delete d.h[id];delete d.s[id];delete d.r[id];delete d.x[id]})}
+function addPlan(k){const p=PICK.find(z=>z[0]===k);if(!p)return;const id=bidOf(tpl(k,sel).id)+'~'+uid().slice(1,6);
+ open.add(id);edit(d=>{d.a.push({id,t:k})});closeSheet();toast(p[1]+' adicionado')}
 
 /* adiar e repor */
 const tomorrow=()=>ymd(add(parse(sel),1));
-function moveTomorrow(id){const h=habits(sel).find(x=>x.id===id);if(!h)return;const f=h.moved||sel,b=bidOf(id),nx=tomorrow();
+function moveTomorrow(id){const h=habits(sel).find(x=>x.id===id);if(!h)return;const f=h.moved||sel,b=srcOf(id),nx=tomorrow();
  edit(d=>{if(!d.m.some(v=>v.id===b&&v.f===f))d.m.push({id:b,f})},nx);
  edit(d=>{d.x[id]='m'});toast('Passou para amanhã')}
 function restore(id){const dd=day(sel);
- if(dd.x[id]==='m'){const h=habits(sel).find(x=>x.id===id);if(h){const f=h.moved||sel,b=bidOf(id);edit(d=>{d.m=d.m.filter(v=>!(v.id===b&&v.f===f))},tomorrow())}}
+ if(dd.x[id]==='m'){const h=habits(sel).find(x=>x.id===id);if(h){const f=h.moved||sel,b=srcOf(id);edit(d=>{d.m=d.m.filter(v=>!(v.id===b&&v.f===f))},tomorrow())}}
  edit(d=>{delete d.x[id]})}
 $('skip').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a==='mv')moveTomorrow(b.dataset.id);if(b.dataset.a==='un')restore(b.dataset.id)});
 
@@ -532,6 +560,10 @@ $('list').addEventListener('click',e=>{
  if(a==='s')tick(id,b.dataset.k);
  if(a==='p')flexTimer(h,h.items.filter(x=>x.k===b.dataset.k));
  if(a==='ax')openSheet('ex',h);
+ if(a==='ed'){editSet.has(id)?editSet.delete(id):editSet.add(id);renderHoje();return}
+ if(a==='dx'){const before=snap(),x=h.items.find(z=>z.k===b.dataset.k);delEx(h,b.dataset.k);undoSnap=before;toast((x?x.n:'Exercício')+' eliminado',1);return}
+ if(a==='rx'){const before=snap();ST.mods[h.rk].del=[];save();render();undoSnap=before;toast('Exercícios originais repostos',1);return}
+ if(a==='rm'){const before=snap();rmExtra(id);undoSnap=before;toast('Treino tirado de hoje',1);return}
  if(a==='all'){const done=day(sel).s[id]||[];const todo=h.items.filter(x=>!done.includes(x.k));flexTimer(h,todo.length?todo:h.items)}
  if(a==='run')runTimer(h);
  if(a==='saco')sacoTimer(h);
@@ -577,8 +609,9 @@ function renderHist(){
 function openSheet(m,h){mode=m;target=h||null;editing=false;const ex=m==='ex';
  $('fTitle').textContent=ex?'Novo exercício':'Nova atividade';
  $('fFor').hidden=!ex;$('fFor').textContent=ex?h.t+' · fica na rotina de todas as semanas':'';
- $('fHist').hidden=ex;$('fHint').hidden=!(ex&&h.timer);
- $('lName').textContent=ex?'Exercício':'Atividade';$('lDet').textContent=ex?'Dose (opcional)':'Detalhe (opcional)';
+ $('fHist').hidden=ex;$('fPlan').hidden=ex;
+ $('plan').innerHTML=PICK.map(p=>`<button type="button" class="chip" data-k="${p[0]}">${p[1]}</button>`).join('');$('fHint').hidden=!(ex&&h.timer);
+ $('lName').textContent=ex?'Exercício':'Outra atividade';$('lDet').textContent=ex?'Dose (opcional)':'Detalhe (opcional)';
  $('aName').placeholder=ex?(h.timer?'Ex.: alongamento do piriforme':'Ex.: elevação lateral'):'Ex.: natação';
  $('aDet').placeholder=ex?(h.timer?'Ex.: 2 × 30 s/lado':'Ex.: 3 × 12'):'Ex.: 30 min';
  $('aName').value='';$('aDet').value='';if(!ex)renderHist();$('sheet').hidden=false}
@@ -591,6 +624,7 @@ function addAct(n,x){n=n.trim().slice(0,40);x=x.trim().slice(0,40);if(!n)return;
 $('addBtn').onclick=()=>openSheet('act');
 $('aCancel').onclick=closeSheet;
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+$('plan').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)addPlan(b.dataset.k)});
 $('editHist').onclick=()=>{editing=!editing;renderHist()};
 $('hist').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const i=+b.dataset.i,h=ST.hist[i];
  if(editing){ST.hist.splice(i,1);save();renderHist();return}
